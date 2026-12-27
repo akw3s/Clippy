@@ -9,6 +9,7 @@ authors.workspace = true
 studio-editor.workspace = true
 studio-kernel.workspace = true
 studio-notes.workspace = true
+studio-remote.workspace = true
 
 [lints]
 workspace = true

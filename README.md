@@ -22,22 +22,29 @@ Copyright (c) 2026 Studio contributors.
 
 ## Status
 
-Early foundation. The repository currently contains the Cargo workspace and the
-first headless building blocks:
+Early foundation. The repository currently contains the Cargo workspace, a GPUI
+workbench shell, and the first headless building blocks:
 
+- `studio-ui` — GPUI 0.3 workbench shell with an interactive Code / Notes / Remote / Music rail
 - `studio-editor` — UTF-8 text buffer with boundary-safe edits and undo/redo
 - `studio-notes` — Markdown wikilink, embed, and tag extraction; local vault indexing and backlinks
 - `studio-remote` — OpenSSH client config parser and host resolution
 - `studio-kernel` — command registry, workspace root, and root-confined local filesystem with atomic saves
-- `studio-app` — CLI entry point that exercises the foundation
+- `studio-app` — CLI entry point that exercises the headless foundation
 
-The GPUI shell and feature modules from the plan come next, after the Phase 0
-toolkit spikes.
+The next steps are connecting real module views to the shell, then adding a
+text editor widget, vault browser, SSH/SFTP client, and audio engine.
 
 ## Build and test
 
 ```sh
-cargo test --workspace
-cargo run -p studio-app
+cargo test --workspace --exclude studio-ui   # fast headless suite
+cargo test --workspace                       # includes the GPUI shell
+cargo run -p studio-ui                       # launch the workbench shell
+cargo run -p studio-app                      # CLI smoke test
 cargo run -p studio-app -- notes /path/to/markdown-vault [note-name]
+cargo run -p studio-app -- host ~/.ssh/config my-host
 ```
+
+`studio-ui` depends on GPUI, so its first build downloads and compiles a large
+dependency tree.

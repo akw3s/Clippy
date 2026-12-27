@@ -4,29 +4,41 @@
 //! the kernel, editor, and notes foundations from end to end.
 
 use std::path::Path;
+use std::process::ExitCode;
 
 use studio_editor::Buffer;
 use studio_kernel::{Command, CommandRegistry, Workspace};
 use studio_notes::index_vault;
+use studio_remote::SshConfig;
 
-fn main() {
-    if let Err(error) = run() {
-        eprintln!("studio: {error}");
-        std::process::exit(1);
+fn main() -> ExitCode {
+    match run() {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("studio: {error}");
+            ExitCode::FAILURE
+        }
     }
 }
 
-fn run() -> Result<(), Box<dyn std::error::Error>> {
+fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
 
     match args.next().as_deref() {
-        Some("notes") => run_notes(&mut args),
+        Some("notes") => {
+            run_notes(&mut args)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Some("host") => run_host(&mut args),
         Some("-h" | "--help") => {
             print_help();
-            Ok(())
+            Ok(ExitCode::SUCCESS)
         }
         Some(other) => Err(format!("unknown command `{other}` (try `studio --help`)").into()),
-        None => run_demo(),
+        None => {
+            run_demo()?;
+            Ok(ExitCode::SUCCESS)
+        }
     }
 }
 
@@ -74,11 +86,39 @@ fn run_notes(args: &mut impl Iterator<Item = String>) -> Result<(), Box<dyn std:
     Ok(())
 }
 
+fn run_host(
+    args: &mut impl Iterator<Item = String>,
+) -> Result<ExitCode, Box<dyn std::error::Error>> {
+    let config_path = args
+        .next()
+        .ok_or("usage: studio host <ssh-config-file> <alias>")?;
+    let alias = args
+        .next()
+        .ok_or("usage: studio host <ssh-config-file> <alias>")?;
+
+    let text = std::fs::read_to_string(&config_path)?;
+    let config = SshConfig::parse(&text);
+    let host = config.resolve(&alias)?;
+
+    println!("Alias: {}", host.alias);
+    println!("HostName: {}", host.hostname);
+    println!("User: {}", host.user.as_deref().unwrap_or("(current user)"));
+    println!("Port: {}", host.port);
+    for identity in &host.identity_files {
+        println!("IdentityFile: {identity}");
+    }
+    if let Some(proxy) = &host.proxy_jump {
+        println!("ProxyJump: {proxy}");
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
 fn print_help() {
     println!(
         "Usage:\n  \
-         studio                              Show a quick smoke test\n  \
-         studio notes <vault-dir> [note]     Index a Markdown vault and optionally show backlinks\n  \
-         studio --help                       Show this help"
+         studio                                    Show a quick smoke test\n  \
+         studio notes <vault-dir> [note]           Index a Markdown vault and optionally show backlinks\n  \
+         studio host <ssh-config-file> <alias>     Resolve an OpenSSH host alias\n  \
+         studio --help                             Show this help"
     );
 }

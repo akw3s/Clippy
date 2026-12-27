@@ -6,6 +6,7 @@ members = [
     "crates/studio-kernel",
     "crates/studio-notes",
     "crates/studio-remote",
+    "crates/studio-ui",
 ]
 
 [workspace.package]
@@ -18,6 +19,7 @@ authors = ["Studio contributors"]
 studio-editor = { path = "crates/studio-editor" }
 studio-kernel = { path = "crates/studio-kernel" }
 studio-notes = { path = "crates/studio-notes" }
+studio-remote = { path = "crates/studio-remote" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
