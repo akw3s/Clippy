@@ -17,3 +17,7 @@ version = "0.1.0"
 [[package]]
 name = "studio-kernel"
 version = "0.1.0"
+
+[[package]]
+name = "studio-notes"
+version = "0.1.0"
