@@ -1,8 +1,12 @@
 //! Kernel foundation for Studio.
 //!
-//! Phase 1 starts with the two smallest shared primitives: a command registry
-//! (the backing store for the command palette and keybindings) and a validated
-//! workspace root.
+//! Phase 1 starts with the smallest shared primitives: a command registry
+//! (the backing store for the command palette and keybindings), a validated
+//! workspace root, and root-confined local filesystem operations.
+
+pub mod local_fs;
+
+pub use local_fs::{FileEntry, FileError, FileKind, LocalFs};
 
 use std::collections::BTreeMap;
 use std::fmt;
