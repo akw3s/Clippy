@@ -4,7 +4,7 @@
 //! structure Studio needs for linking and vault navigation: wikilinks, embeds,
 //! and tags. Full CommonMark rendering and backlink indexing build on this.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A `[[wikilink]]` or `![[embed]]` found in a note.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,6 +25,78 @@ pub struct NoteMetadata {
     pub links: Vec<WikiLink>,
     /// Normalized to lowercase because note tags are case-insensitive.
     pub tags: BTreeSet<String>,
+}
+
+/// In-memory link index for a Markdown vault.
+///
+/// Paths are vault-relative and normalized to forward slashes with `.md`
+/// removed. A link matches a note when the target equals the note key or is a
+/// trailing path segment of it (`[[Note]]` matches `folder/Note`). Ambiguous
+/// basenames match every candidate until a full resolver is added.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct VaultIndex {
+    notes: BTreeMap<String, NoteMetadata>,
+}
+
+impl VaultIndex {
+    /// Parses `source` and inserts or replaces the note at `path`.
+    pub fn upsert(&mut self, path: &str, source: &str) {
+        self.notes
+            .insert(normalize_note_key(path), parse_note(source));
+    }
+
+    /// Removes a note from the index and returns its metadata.
+    pub fn remove(&mut self, path: &str) -> Option<NoteMetadata> {
+        self.notes.remove(&normalize_note_key(path))
+    }
+
+    /// Number of indexed notes.
+    pub fn len(&self) -> usize {
+        self.notes.len()
+    }
+
+    /// Returns `true` when no notes are indexed.
+    pub fn is_empty(&self) -> bool {
+        self.notes.is_empty()
+    }
+
+    /// Returns the metadata for a note, if indexed.
+    pub fn note(&self, path: &str) -> Option<&NoteMetadata> {
+        self.notes.get(&normalize_note_key(path))
+    }
+
+    /// Returns sorted keys of notes that link to `path`.
+    pub fn backlinks(&self, path: &str) -> Vec<&str> {
+        let target = normalize_note_key(path);
+        self.notes
+            .iter()
+            .filter(|(source, metadata)| {
+                **source != target
+                    && metadata
+                        .links
+                        .iter()
+                        .any(|link| link_matches(&link.target, &target))
+            })
+            .map(|(source, _)| source.as_str())
+            .collect()
+    }
+}
+
+fn normalize_note_key(path: &str) -> String {
+    let path = path.replace('\\', "/");
+    let path = path.trim().trim_start_matches("./");
+    path.strip_suffix(".md").unwrap_or(path).to_owned()
+}
+
+fn link_matches(target: &str, note_key: &str) -> bool {
+    let target = normalize_note_key(target);
+    if target.is_empty() {
+        return false;
+    }
+    note_key == target
+        || note_key
+            .strip_suffix(&target)
+            .is_some_and(|prefix| prefix.ends_with('/'))
 }
 
 /// Extracts wikilinks, embeds, and tags from Markdown source.
@@ -260,5 +332,38 @@ mod tests {
     #[test]
     fn empty_note_has_no_metadata() {
         assert_eq!(parse_note(""), NoteMetadata::default());
+    }
+
+    #[test]
+    fn vault_index_resolves_backlinks_and_removes_notes() {
+        let mut vault = VaultIndex::default();
+        vault.upsert(
+            "Architecture.md",
+            "# Architecture\nSee [[Storage]] and [[Roadmap]].",
+        );
+        vault.upsert(
+            "notes/Storage.md",
+            "# Storage\nUses [[Architecture#Data|arch]].",
+        );
+        vault.upsert("Roadmap.md", "No links here.");
+
+        assert_eq!(vault.len(), 3);
+        assert_eq!(vault.backlinks("notes/Storage.md"), ["Architecture"]);
+        assert_eq!(vault.backlinks("Architecture.md"), ["notes/Storage"]);
+        assert_eq!(vault.backlinks("Roadmap.md"), ["Architecture"]);
+
+        let removed = vault.remove("./Architecture.md").unwrap();
+        assert_eq!(removed.links.len(), 2);
+        assert!(vault.backlinks("notes/Storage.md").is_empty());
+        assert_eq!(vault.len(), 2);
+    }
+
+    #[test]
+    fn vault_index_ignores_self_links_and_handles_windows_paths() {
+        let mut vault = VaultIndex::default();
+        vault.upsert("folder\\Note.md", "[[Note]] [[#Heading]] [[Other/Note]]");
+
+        assert!(vault.backlinks("folder/Note").is_empty());
+        assert_eq!(vault.note("folder/Note.md").unwrap().links.len(), 3);
     }
 }
