@@ -8,6 +8,9 @@ authors.workspace = true
 [dependencies]
 gpui = "0.3.0"
 gpui_platform = "0.3.0"
+studio-kernel.workspace = true
+studio-notes.workspace = true
+studio-remote.workspace = true
 
 [lints]
 workspace = true

@@ -106,6 +106,30 @@ impl SshConfig {
         config
     }
 
+    /// Returns concrete host aliases declared by `Host` lines, in file order.
+    ///
+    /// Pattern wildcards and negations are excluded; the result is intended
+    /// for host pickers and bookmark bootstrapping, not config evaluation.
+    pub fn host_aliases(&self) -> Vec<&str> {
+        let mut aliases = Vec::new();
+        for block in &self.blocks {
+            let Some(patterns) = &block.patterns else {
+                continue;
+            };
+            for pattern in patterns {
+                if pattern.starts_with('!')
+                    || pattern.contains('*')
+                    || pattern.contains('?')
+                    || aliases.contains(&pattern.as_str())
+                {
+                    continue;
+                }
+                aliases.push(pattern.as_str());
+            }
+        }
+        aliases
+    }
+
     /// Resolves the effective settings for `alias`.
     ///
     /// As in OpenSSH, the first value obtained for scalar options wins.
@@ -416,6 +440,17 @@ mod tests {
 
         let other = config.resolve("other").unwrap();
         assert_eq!(other.user.as_deref(), Some("other-user"));
+    }
+
+    #[test]
+    fn lists_concrete_host_aliases_in_file_order() {
+        let config = SshConfig::parse(
+            "Host web web.example.com *.internal !blocked\n\
+             Host backup\n\
+             Host web\n",
+        );
+
+        assert_eq!(config.host_aliases(), ["web", "web.example.com", "backup"]);
     }
 
     #[test]

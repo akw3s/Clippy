@@ -4316,6 +4316,9 @@ version = "0.1.0"
 dependencies = [
  "gpui",
  "gpui_platform",
+ "studio-kernel",
+ "studio-notes",
+ "studio-remote",
 ]
 
 [[package]]

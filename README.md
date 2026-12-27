@@ -25,7 +25,7 @@ Copyright (c) 2026 Studio contributors.
 Early foundation. The repository currently contains the Cargo workspace, a GPUI
 workbench shell, and the first headless building blocks:
 
-- `studio-ui` — GPUI 0.3 workbench shell with an interactive Code / Notes / Remote / Music rail
+- `studio-ui` — GPUI 0.3 workbench shell with interactive Code, Notes, Remote, and Music views; read-only workspace file preview, vault browser with backlinks, and SSH host inspector
 - `studio-editor` — UTF-8 text buffer with boundary-safe edits and undo/redo
 - `studio-notes` — Markdown wikilink, embed, and tag extraction; local vault indexing and backlinks
 - `studio-remote` — OpenSSH client config parser and host resolution
