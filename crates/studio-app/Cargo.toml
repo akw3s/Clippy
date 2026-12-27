@@ -8,6 +8,7 @@ authors.workspace = true
 [dependencies]
 studio-editor.workspace = true
 studio-kernel.workspace = true
+studio-notes.workspace = true
 
 [lints]
 workspace = true

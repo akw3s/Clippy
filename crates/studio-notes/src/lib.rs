@@ -5,6 +5,10 @@
 //! and tags. Full CommonMark rendering and backlink indexing build on this.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
 
 /// A `[[wikilink]]` or `![[embed]]` found in a note.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,6 +69,13 @@ impl VaultIndex {
         self.notes.get(&normalize_note_key(path))
     }
 
+    /// Iterates over `(note_key, metadata)` pairs in sorted path order.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &NoteMetadata)> {
+        self.notes
+            .iter()
+            .map(|(path, metadata)| (path.as_str(), metadata))
+    }
+
     /// Returns sorted keys of notes that link to `path`.
     pub fn backlinks(&self, path: &str) -> Vec<&str> {
         let target = normalize_note_key(path);
@@ -80,6 +91,108 @@ impl VaultIndex {
             .map(|(source, _)| source.as_str())
             .collect()
     }
+}
+
+/// Errors from reading a vault directory.
+#[derive(Debug)]
+pub enum VaultError {
+    NotADirectory(PathBuf),
+    Io { path: PathBuf, source: io::Error },
+}
+
+impl fmt::Display for VaultError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotADirectory(path) => {
+                write!(f, "vault path is not a directory: {}", path.display())
+            }
+            Self::Io { path, source } => {
+                write!(f, "failed to read {}: {source}", path.display())
+            }
+        }
+    }
+}
+
+impl std::error::Error for VaultError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::NotADirectory(_) => None,
+            Self::Io { source, .. } => Some(source),
+        }
+    }
+}
+
+/// Indexes every Markdown file under `root`.
+///
+/// Hidden files and directories (names starting with `.`) are skipped, as are
+/// symbolic links, so `.git`, `.obsidian`, and linked content outside the vault
+/// are never indexed. Extensions are matched case-insensitively for `.md`.
+pub fn index_vault(root: impl AsRef<Path>) -> Result<VaultIndex, VaultError> {
+    let root = root.as_ref();
+    if !root.is_dir() {
+        return Err(VaultError::NotADirectory(root.to_path_buf()));
+    }
+
+    let mut index = VaultIndex::default();
+    walk_vault(root, root, &mut index)?;
+    Ok(index)
+}
+
+fn walk_vault(root: &Path, dir: &Path, index: &mut VaultIndex) -> Result<(), VaultError> {
+    let entries = fs::read_dir(dir).map_err(|source| VaultError::Io {
+        path: dir.to_path_buf(),
+        source,
+    })?;
+
+    for entry in entries {
+        let entry = entry.map_err(|source| VaultError::Io {
+            path: dir.to_path_buf(),
+            source,
+        })?;
+        let file_type = entry.file_type().map_err(|source| VaultError::Io {
+            path: entry.path(),
+            source,
+        })?;
+
+        if file_type.is_symlink() {
+            continue;
+        }
+
+        let file_name = entry.file_name();
+        let Some(file_name) = file_name.to_str() else {
+            continue;
+        };
+        if file_name.starts_with('.') {
+            continue;
+        }
+
+        let path = entry.path();
+        if file_type.is_dir() {
+            walk_vault(root, &path, index)?;
+            continue;
+        }
+        if !file_type.is_file() || !is_markdown(&path) {
+            continue;
+        }
+
+        let source = fs::read_to_string(&path).map_err(|source| VaultError::Io {
+            path: path.clone(),
+            source,
+        })?;
+        let Ok(relative) = path.strip_prefix(root) else {
+            continue;
+        };
+        let key = relative.to_string_lossy().replace('\\', "/");
+        index.upsert(&key, &source);
+    }
+
+    Ok(())
+}
+
+fn is_markdown(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
 }
 
 fn normalize_note_key(path: &str) -> String {
@@ -365,5 +478,96 @@ mod tests {
 
         assert!(vault.backlinks("folder/Note").is_empty());
         assert_eq!(vault.note("folder/Note.md").unwrap().links.len(), 3);
+    }
+
+    #[test]
+    fn indexes_markdown_files_from_a_vault_directory() {
+        let root = temp_vault("index");
+        write_file(&root.join("Architecture.md"), "See [[Storage]] #design");
+        write_file(
+            &root.join("notes/Storage.md"),
+            "Uses [[Architecture]] #rust",
+        );
+        write_file(&root.join("notes/README.MD"), "Upper-case extension");
+        write_file(&root.join("cover.png"), "not markdown");
+        write_file(&root.join(".draft.md"), "[[Hidden file]]");
+        write_file(&root.join(".obsidian/workspace.md"), "[[Hidden dir]]");
+
+        let index = index_vault(&root).unwrap();
+
+        assert_eq!(index.len(), 3);
+        assert_eq!(index.backlinks("notes/Storage.md"), ["Architecture"]);
+        assert_eq!(index.backlinks("Architecture.md"), ["notes/Storage"]);
+        assert_eq!(
+            index
+                .note("Architecture")
+                .unwrap()
+                .tags
+                .iter()
+                .collect::<Vec<_>>(),
+            ["design"]
+        );
+        assert!(
+            index
+                .iter()
+                .all(|(path, _)| !path.contains("Hidden") && !path.starts_with('.'))
+        );
+
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn rejects_a_vault_path_that_is_not_a_directory() {
+        let root = temp_vault("not-dir");
+        let file = root.join("note.md");
+        write_file(&file, "hello");
+
+        let error = index_vault(&file).unwrap_err();
+        assert!(matches!(error, VaultError::NotADirectory(path) if path == file));
+
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn ignores_symlinked_notes() {
+        use std::os::unix::fs::symlink;
+
+        let root = temp_vault("symlink");
+        let outside = temp_vault("outside");
+        write_file(&outside.join("Secret.md"), "[[Outside secret]]");
+        write_file(&root.join("Real.md"), "[[Secret]] #real");
+        symlink(outside.join("Secret.md"), root.join("Linked.md")).unwrap();
+
+        let index = index_vault(&root).unwrap();
+
+        assert_eq!(index.len(), 1);
+        assert!(index.note("Linked").is_none());
+        assert!(index.note("Real").is_some());
+
+        fs::remove_dir_all(&root).unwrap();
+        fs::remove_dir_all(&outside).unwrap();
+    }
+
+    fn temp_vault(label: &str) -> PathBuf {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "studio-notes-{label}-{}-{unique}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    fn write_file(path: &Path, contents: &str) {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).unwrap();
+        }
+        fs::write(path, contents).unwrap();
     }
 }

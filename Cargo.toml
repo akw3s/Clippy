@@ -16,6 +16,7 @@ authors = ["Studio contributors"]
 [workspace.dependencies]
 studio-editor = { path = "crates/studio-editor" }
 studio-kernel = { path = "crates/studio-kernel" }
+studio-notes = { path = "crates/studio-notes" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

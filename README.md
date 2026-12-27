@@ -26,9 +26,9 @@ Early foundation. The repository currently contains the Cargo workspace and the
 first headless building blocks:
 
 - `studio-editor` — UTF-8 text buffer with boundary-safe edits and undo/redo
-- `studio-notes` — Markdown wikilink, embed, and tag extraction
+- `studio-notes` — Markdown wikilink, embed, and tag extraction; local vault indexing and backlinks
 - `studio-kernel` — command registry and workspace root
-- `studio-app` — binary entry point that exercises the foundation
+- `studio-app` — CLI entry point that exercises the foundation
 
 The GPUI shell and feature modules from the plan come next, after the Phase 0
 toolkit spikes.
@@ -38,4 +38,5 @@ toolkit spikes.
 ```sh
 cargo test --workspace
 cargo run -p studio-app
+cargo run -p studio-app -- notes /path/to/markdown-vault [note-name]
 ```
