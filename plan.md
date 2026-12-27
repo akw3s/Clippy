@@ -2,7 +2,7 @@
 
 **Status:** Draft for approval  
 **Date:** 2026-12-27  
-**License:** MIT  
+**License:** GPL-3.0-or-later  
 **Target location once implementation starts:** `/home/akw3s/OpenSource-Studio/plan.md`
 
 > **Assumption:** “built on Rust” means a native Rust application: a Cargo workspace with a native Rust UI, no Electron, Tauri, JavaScript, or TypeScript frontend. This replaces the earlier Tauri + React proposal.
@@ -29,7 +29,7 @@ They share one activity rail, command palette, quick open, tabs/splits, file wat
 3. **Focused v1s.** Studio should not be a worse clone of four mature apps at once. Each module must be genuinely usable for its narrow scope before the next one starts.
 4. **Keyboard-first.** Every action is reachable through the command palette and can have a keybinding.
 5. **Offline by default.** No account, cloud sync, telemetry, or network access unless the user opens a remote connection.
-6. **Open source under MIT.** Every line of first-party code is MIT-licensed and every dependency is compatible with that choice. No proprietary lock-in or hidden license obligations.
+6. **Open source under GPL-3.0-or-later.** First-party code is free software: copyright and license notices must be preserved, modifications must be identified, and distributed derivatives must remain open under the same license.
 
 ### Non-goals for v1
 
@@ -102,7 +102,7 @@ Risks and controls:
 - GPUI’s API is still moving quickly. Pin an exact revision, keep toolkit-specific code behind `studio-ui`, and budget a regular upgrade window.
 - Validate Linux, macOS, and Windows early. If a target platform is not viable, choose between dropping that platform temporarily or switching `studio-ui` to a more stable Rust toolkit such as iced. Do not maintain two UI shells.
 - Build simple docking first: left sidebar, center tabs/splits, right sidebar, bottom panel. Floating panes and drag-to-redock come after v1.
-- Reuse code from Zed, Lapce, Helix, or other projects only when the exact files are MIT-compatible and notices are preserved. GPL, AGPL, and SSPL code is never copied into Studio. Architecture ideas are fine to learn from; copied code is not.
+- Reuse code from Zed, Lapce, Helix, or other projects only when the exact files are compatible with GPL-3.0-or-later and notices are preserved. AGPL, SSPL, and proprietary code is never copied into Studio. Architecture ideas are fine to learn from; copied code is not.
 
 ### 2.3 Execution model
 
@@ -248,29 +248,31 @@ No telemetry, analytics, or network calls in v1. Update checks are manual or exp
 
 ---
 
-## 5. Open-source and MIT licensing
+## 5. Open-source and GPL licensing
 
-Studio is released under the **MIT License**. The default copyright line is `Copyright (c) 2026 Studio contributors` until a maintainer or legal entity is chosen.
+Studio is released under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. The default copyright line is `Copyright (c) 2026 Studio contributors` until a maintainer or legal entity is chosen.
+
+Copies, forks, and modified versions must keep the original copyright and license notices, identify their changes, and remain under GPL-3.0-or-later with corresponding source available. Removing attribution or presenting Studio as someone else’s original work is not permitted.
 
 ### Repository setup
 
-- Root `LICENSE` with the standard MIT text; `license = "MIT"` in the workspace `Cargo.toml`.
+- Root `LICENSE` with the standard GPL-3.0 text; `license = "GPL-3.0-or-later"` in the workspace `Cargo.toml`.
 - `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, issue/PR templates, `CHANGELOG.md`, and `docs/adr/` for architecture decisions.
-- Contributions are accepted under MIT (inbound = outbound) with Developer Certificate of Origin sign-off (`Signed-off-by`). No CLA unless relicensing is planned; decide that before accepting outside contributions.
-- Optional `// SPDX-License-Identifier: MIT` headers in source files.
+- Contributions are accepted under GPL-3.0-or-later (inbound = outbound) with Developer Certificate of Origin sign-off (`Signed-off-by`). No CLA unless relicensing is planned; decide that before accepting outside contributions.
+- Optional `// SPDX-License-Identifier: GPL-3.0-or-later` headers in source files.
 
 ### Dependency and code-reuse policy
 
-- **Allowed:** MIT, Apache-2.0, BSD-2/3-Clause, ISC, Zlib, Unicode-3.0, and other OSI-approved licenses reviewed as MIT-compatible.
-- **Allowed as separate dependencies with care:** weak-copyleft licenses such as MPL-2.0 (used by some audio/terminal crates), provided we ship notices and offer corresponding source for those crates as required. Avoid patching and vendoring them unless we are prepared to publish those patches.
-- **Not allowed:** GPL, AGPL, SSPL, or anything that would force Studio’s code to be distributed under different terms.
+- **Allowed:** licenses compatible with GPL-3.0-or-later, including MIT, Apache-2.0, BSD-2/3-Clause, ISC, Zlib, Unicode-3.0, MPL-2.0, LGPL-2.1/3.0, and GPL-3.0.
+- **Allowed as separate dependencies with care:** weak-copyleft licenses such as MPL-2.0 and LGPL (used by some audio/terminal crates), provided we ship notices and offer corresponding source for those crates as required. Avoid patching and vendoring them unless we are prepared to publish those patches.
+- **Not allowed:** AGPL, SSPL, proprietary, or any license incompatible with GPL-3.0-or-later.
 - Enforce the policy with `cargo-deny` in CI (licenses + security advisories). Generate third-party notices with `cargo-about` and ship them with every installer.
 - Before copying code from another project, record source, commit, license, and attribution in `docs/third-party.md`. Projects such as Zed, Lapce, and Helix mix licenses across crates; check each crate/file, not just the repository-level license.
 - Never vendor code or assets with unclear provenance.
 
 ### Assets
 
-- First-party icons, logo, and documentation are MIT or CC0/CC-BY, recorded in `ASSETS.md`.
+- First-party icons, logo, and documentation are GPL-3.0-or-later (or CC0/CC-BY), recorded in `ASSETS.md`.
 - Bundle fonts only under OFL/Apache-2.0 with their license files and attribution (verify each font at bundling time).
 - Demo samples and drum kits must be original or CC0; no ripped or commercially licensed audio.
 
@@ -279,7 +281,7 @@ Studio is released under the **MIT License**. The default copyright line is `Cop
 - Public roadmap mirrors this plan; issues are labeled by module.
 - Releases include source tarballs, installers, checksums, and third-party notices.
 - Security reports go through `SECURITY.md`, not public issues.
-- The post-1.0 plugin SDK is MIT-licensed and sandboxed; it must not require linking proprietary native code into Studio.
+- The post-1.0 plugin SDK is GPL-3.0-or-later and sandboxed; plugins may use any GPL-3.0-compatible license, and the host must not require linking proprietary native code into Studio.
 
 ---
 
@@ -307,7 +309,7 @@ Durations are focused engineering time, not calendar promises. All-Rust UI and a
 
 | Phase | Focus | Estimate | Exit criteria |
 |---|---|---:|---|
-| **0. Spikes** | CI on target OSes; GPUI shell; IME/text editing prototype; evaluate reusable Rust editor core (license + fit); terminal render; SFTP throughput; audio callback + offline export; accessibility check; `cargo-deny` allowlist and third-party notice setup | 2–3 weeks | Each risky assumption demonstrated or explicitly abandoned with a written decision; MIT license gate and dependency policy active in CI |
+| **0. Spikes** | CI on target OSes; GPUI shell; IME/text editing prototype; evaluate reusable Rust editor core (license + fit); terminal render; SFTP throughput; audio callback + offline export; accessibility check; `cargo-deny` allowlist and third-party notice setup | 2–3 weeks | Each risky assumption demonstrated or explicitly abandoned with a written decision; GPL license gate and dependency policy active in CI |
 | **1. Shell + text engine** | Workspace/kernel, command bus, sessions, GPUI shell, tabs/splits, palette, quick open, editor buffer/undo/input/rendering, save/recovery, find/replace, local terminal | 5–7 weeks | Edit a 10k-line file at 60 fps; kill the app and recover dirty buffers; use the local terminal |
 | **2. Code + Notes MVP** | LSP manager, diagnostics/completion/format, project search, Git status/diff/commit, file tree; Markdown preview, wikilinks, backlinks, tags, templates, daily notes, FTS | 7–9 weeks | Use Studio for a real repo and a real 1,000-note vault for a week without data loss |
 | **3. Remote** | Host manager, ssh-agent/keys/keychain, strict host keys, SSH terminal, SFTP dual-pane, transfer queue, remote editing with conflict checks | 5–6 weeks | Connect with key + agent, reject a changed host key, transfer multi-GB files with cancel/resume, edit a remote file and catch a conflict |
@@ -323,7 +325,7 @@ Durations are focused engineering time, not calendar promises. All-Rust UI and a
 ## 8. Testing and quality
 
 - `cargo fmt`, `cargo clippy -D warnings`, `cargo test` on Linux, macOS, and Windows.
-- `cargo-deny` enforces the MIT-compatible license allowlist and checks security advisories; `cargo-about` generates third-party notices and CI verifies they are current; pinned toolchain and lockfile.
+- `cargo-deny` enforces the GPL-3.0-or-later-compatible license allowlist and checks security advisories; `cargo-about` generates third-party notices and CI verifies they are current; pinned toolchain and lockfile.
 - Property tests for editor transactions/undo/selection invariants, Markdown link extraction, transfer-queue state, and audio buffer behavior.
 - Integration tests with temporary workspaces and throwaway SQLite databases.
 - LSP tests against a stub server; SSH/SFTP tests against Dockerized OpenSSH; PTY tests with a simple shell.
@@ -345,7 +347,7 @@ Durations are focused engineering time, not calendar promises. All-Rust UI and a
 | Audio dropouts/device differences | Native engine designed around RT rules; buffer/device settings; soak tests; document supported setups |
 | SSH/SFTP edge cases | Use OpenSSH config/agent/known_hosts behavior, test against real servers, no custom crypto |
 | Markdown fidelity and unsupported embeds | Define a supported subset explicitly; defer Mermaid; no hidden webview |
-| MIT license contamination from reused code or assets | MIT is fixed; `cargo-deny` allowlist gates CI; audit each crate/file before copying; no GPL/AGPL/SSPL code; record provenance in `docs/third-party.md`; verify font/sample licenses |
+| License incompatibility from reused code or assets | GPL-3.0-or-later is fixed; `cargo-deny` allowlist gates CI; audit each crate/file before copying; no AGPL/SSPL/proprietary code; record provenance in `docs/third-party.md`; verify font/sample licenses |
 | Too much platform-specific code | Keep OS integration thin and behind small adapters; CI on all targets from commit one |
 
 ---

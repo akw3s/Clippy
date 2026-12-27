@@ -3,8 +3,22 @@
 A local-first, Rust-native workbench combining a code editor, Markdown notes,
 SSH/SFTP remote tools, and a music sketchpad.
 
-**License:** [MIT](LICENSE)  
+**License:** [GPL-3.0-or-later](LICENSE)  
 **Plan:** [plan.md](plan.md)
+
+## License and attribution
+
+Studio is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version.
+
+If you copy, fork, or redistribute Studio or a substantial portion of it, you
+must keep the original copyright and license notices, provide the corresponding
+source under the same license, and clearly mark any changes you made. Do not
+remove attribution or present Studio as your own original work.
+
+Copyright (c) 2026 Studio contributors.
 
 ## Status
 
