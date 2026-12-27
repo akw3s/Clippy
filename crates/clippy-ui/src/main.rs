@@ -1,7 +1,7 @@
-//! GPUI workbench shell for Studio.
+//! GPUI workbench shell for Clippy.
 //!
 //! The shell loads the current workspace, edits workspace files in a multiline
-//! GPUI text editor backed by `studio-editor`, lists Markdown notes with
+//! GPUI text editor backed by `clippy-editor`, lists Markdown notes with
 //! backlinks, and shows concrete hosts from `~/.ssh/config`.
 
 mod editor;
@@ -10,16 +10,16 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use clippy_audio::{BitDepth, Project, render_project};
+use clippy_kernel::LocalFs;
+use clippy_notes::{VaultIndex, index_vault};
+use clippy_remote::{ResolvedHost, SshConfig};
 use editor::{EditorView, Save, bind_keys};
 use gpui::{
     App, Bounds, Context, Entity, SharedString, Window, WindowBounds, WindowOptions, div,
     prelude::*, px, rgb, size,
 };
 use gpui_platform::application;
-use studio_audio::{BitDepth, Project, render_project};
-use studio_kernel::LocalFs;
-use studio_notes::{VaultIndex, index_vault};
-use studio_remote::{ResolvedHost, SshConfig};
 
 const BG: u32 = 0x0f1117;
 const BAR: u32 = 0x171a21;
@@ -746,10 +746,10 @@ impl Workbench {
                 .to_wav_bytes(BitDepth::Bits16)
                 .map_err(|error| error.to_string())?;
             let fs = fs.ok_or_else(|| "Workspace filesystem is unavailable".to_owned())?;
-            fs.write("studio-demo.wav", &bytes)
+            fs.write("clippy-demo.wav", &bytes)
                 .map_err(|error| error.to_string())?;
             Ok(format!(
-                "Exported studio-demo.wav · {:.2}s · {} frames · {} Hz",
+                "Exported clippy-demo.wav · {:.2}s · {} frames · {} Hz",
                 render.duration_seconds(),
                 render.frames(),
                 render.sample_rate
@@ -758,8 +758,8 @@ impl Workbench {
 
         match result {
             Ok(message) => {
-                if !self.files.iter().any(|file| file == "studio-demo.wav") {
-                    self.files.push("studio-demo.wav".to_owned());
+                if !self.files.iter().any(|file| file == "clippy-demo.wav") {
+                    self.files.push("clippy-demo.wav".to_owned());
                     self.files.sort();
                 }
                 self.music_status = Some(message);
@@ -868,7 +868,7 @@ impl Render for Workbench {
                     .child(
                         div()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .child("Studio"),
+                            .child("Clippy"),
                     )
                     .child(
                         div()
@@ -1108,7 +1108,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let root =
-            std::env::temp_dir().join(format!("studio-ui-{label}-{}-{unique}", std::process::id()));
+            std::env::temp_dir().join(format!("clippy-ui-{label}-{}-{unique}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
         root
     }

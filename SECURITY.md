@@ -5,7 +5,7 @@
 Do not open a public issue for security problems. Use GitHub's private
 vulnerability reporting for this repository:
 
-https://github.com/akw3s/OpenSource-Studio/security/advisories/new
+https://github.com/akw3s/Clippy/security/advisories/new
 
 Include the affected component, reproduction steps, and impact. Please remove
 passwords, private keys, tokens, and personal file contents from logs or

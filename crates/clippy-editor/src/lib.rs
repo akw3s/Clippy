@@ -1,4 +1,4 @@
-//! Text engine foundation for Studio.
+//! Text engine foundation for Clippy.
 //!
 //! The first milestone is deliberately small: a UTF-8 buffer with safe
 //! character-boundary edits and undo/redo. Rope storage, selections,
@@ -175,11 +175,11 @@ mod tests {
     #[test]
     fn insert_and_delete_text() {
         let mut buffer = Buffer::new("Hello, world!");
-        buffer.insert(7, "Studio ").unwrap();
-        assert_eq!(buffer.text(), "Hello, Studio world!");
+        buffer.insert(7, "Clippy ").unwrap();
+        assert_eq!(buffer.text(), "Hello, Clippy world!");
 
         let removed = buffer.delete(7..14).unwrap();
-        assert_eq!(removed, "Studio ");
+        assert_eq!(removed, "Clippy ");
         assert_eq!(buffer.text(), "Hello, world!");
     }
 

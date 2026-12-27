@@ -1,29 +1,29 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/studio-app",
-    "crates/studio-audio",
-    "crates/studio-editor",
-    "crates/studio-kernel",
-    "crates/studio-notes",
-    "crates/studio-remote",
-    "crates/studio-ui",
+    "crates/clippy-app",
+    "crates/clippy-audio",
+    "crates/clippy-editor",
+    "crates/clippy-kernel",
+    "crates/clippy-notes",
+    "crates/clippy-remote",
+    "crates/clippy-ui",
 ]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
-authors = ["Studio contributors"]
+authors = ["Akw3s"]
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-studio-audio = { path = "crates/studio-audio" }
-studio-editor = { path = "crates/studio-editor" }
-studio-kernel = { path = "crates/studio-kernel" }
-studio-notes = { path = "crates/studio-notes" }
-studio-remote = { path = "crates/studio-remote" }
+clippy-audio = { path = "crates/clippy-audio" }
+clippy-editor = { path = "crates/clippy-editor" }
+clippy-kernel = { path = "crates/clippy-kernel" }
+clippy-notes = { path = "crates/clippy-notes" }
+clippy-remote = { path = "crates/clippy-remote" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -1,9 +1,9 @@
-# Studio — Rust-Native All-in-One Workbench
+# Clippy — Rust-Native All-in-One Workbench
 
 **Status:** Draft for approval  
 **Date:** 2026-12-27  
 **License:** GPL-3.0-or-later  
-**Target location once implementation starts:** `/home/akw3s/OpenSource-Studio/plan.md`
+**Target location once implementation starts:** `/home/akw3s/clippy/plan.md`
 
 > **Assumption:** “built on Rust” means a native Rust application: a Cargo workspace with a native Rust UI, no Electron, Tauri, JavaScript, or TypeScript frontend. This replaces the earlier Tauri + React proposal.
 
@@ -11,7 +11,7 @@
 
 ## 1. Product definition
 
-Studio is one fast, local-first desktop app with four modules sharing a single workbench:
+Clippy is one fast, local-first desktop app with four modules sharing a single workbench:
 
 | Module | What it is |
 |---|---|
@@ -26,7 +26,7 @@ They share one activity rail, command palette, quick open, tabs/splits, file wat
 
 1. **Local-first, plain files.** Notes are Markdown, code is ordinary files, music projects are versioned JSON plus sample files. The app database is rebuildable.
 2. **One shell, independent modules.** A user can disable Music and never pay its complexity cost.
-3. **Focused v1s.** Studio should not be a worse clone of four mature apps at once. Each module must be genuinely usable for its narrow scope before the next one starts.
+3. **Focused v1s.** Clippy should not be a worse clone of four mature apps at once. Each module must be genuinely usable for its narrow scope before the next one starts.
 4. **Keyboard-first.** Every action is reachable through the command palette and can have a keybinding.
 5. **Offline by default.** No account, cloud sync, telemetry, or network access unless the user opens a remote connection.
 6. **Open source under GPL-3.0-or-later.** First-party code is free software: copyright and license notices must be preserved, modifications must be identified, and distributed derivatives must remain open under the same license.
@@ -44,29 +44,29 @@ They share one activity rail, command palette, quick open, tabs/splits, file wat
 ## 2. Architecture
 
 ```text
-┌──────────────────────── studio-ui (GPUI) ────────────────────────┐
+┌──────────────────────── clippy-ui (GPUI) ────────────────────────┐
 │ Shell: activity rail, tabs/splits, sidebars, bottom panel,        │
 │        command palette, quick open, modals, toasts, keymaps       │
 │ Views: Code · Notes · Remote · Music · Terminal                   │
 └───────────────────────────────┬───────────────────────────────────┘
                                 │ commands, handles, progress, events
 ┌───────────────────────────────▼───────────────────────────────────┐
-│ studio-kernel                                                     │
+│ clippy-kernel                                                     │
 │ command registry · workspace/session · file-provider abstraction  │
 │ settings · secrets access · recovery · background-job tracking    │
 └──────┬───────────┬─────────────┬─────────────┬─────────────┬──────┘
        │           │             │             │             │
-  studio-     studio-       studio-       studio-       studio-
+  clippy-     clippy-       clippy-       clippy-       clippy-
   editor      code          notes         terminal      remote
   buffer,     LSP, Git,     Markdown,     PTY, VT       SSH, SFTP,
   layout,     search        links, FTS    emulation     transfers
   undo, IME        │
-                   └────────────── studio-audio ───────────────────┐
+                   └────────────── clippy-audio ───────────────────┐
                                   RT engine, transport, sequencer,   │
                                   instruments, effects, WAV export   │
 └───────────────────────────────────────────────────────────────────┘
        │
-  studio-storage: SQLite/FTS5, migrations, crash snapshots
+  clippy-storage: SQLite/FTS5, migrations, crash snapshots
 ```
 
 ### 2.1 Crate layout
@@ -75,22 +75,22 @@ Start with this Cargo workspace:
 
 ```text
 crates/
-  studio-app/        binary, service startup, OS integration
-  studio-ui/         GPUI shell, theme, docking, widgets, views
-  studio-kernel/     commands, sessions, workspace/file providers, jobs
-  studio-editor/     rope buffer, edits, selections, undo, layout, input/IME
-  studio-code/       LSP manager, Git, project search, diagnostics
-  studio-notes/      Markdown model, wiki links, backlinks, note indexing
-  studio-terminal/   PTY sessions, terminal state, screen model
-  studio-remote/     SSH hosts, known_hosts, SFTP, transfer queue
-  studio-audio/      real-time engine, sequencing, DSP, offline export
-  studio-storage/    SQLite, FTS5, schema migrations, recovery snapshots
+  clippy-app/        binary, service startup, OS integration
+  clippy-ui/         GPUI shell, theme, docking, widgets, views
+  clippy-kernel/     commands, sessions, workspace/file providers, jobs
+  clippy-editor/     rope buffer, edits, selections, undo, layout, input/IME
+  clippy-code/       LSP manager, Git, project search, diagnostics
+  clippy-notes/      Markdown model, wiki links, backlinks, note indexing
+  clippy-terminal/   PTY sessions, terminal state, screen model
+  clippy-remote/     SSH hosts, known_hosts, SFTP, transfer queue
+  clippy-audio/      real-time engine, sequencing, DSP, offline export
+  clippy-storage/    SQLite, FTS5, schema migrations, recovery snapshots
 ```
 
 Rules:
 
-- `studio-editor`, `studio-notes`, `studio-remote`, and `studio-audio` must not depend on GPUI; they are testable headless Rust libraries.
-- Only `studio-ui` knows about GPUI types. If the UI toolkit has to change, the domain crates survive.
+- `clippy-editor`, `clippy-notes`, `clippy-remote`, and `clippy-audio` must not depend on GPUI; they are testable headless Rust libraries.
+- Only `clippy-ui` knows about GPUI types. If the UI toolkit has to change, the domain crates survive.
 - Modules talk through typed Rust traits. UI-triggered actions go through a command registry (stable string IDs for keybindings/palette); long-running jobs return handles with progress and cancellation.
 
 ### 2.2 UI toolkit: GPUI, tightly pinned
@@ -99,10 +99,10 @@ Use **GPUI**, the Rust UI framework behind Zed, because it is proven for high-pe
 
 Risks and controls:
 
-- GPUI’s API is still moving quickly. Pin an exact revision, keep toolkit-specific code behind `studio-ui`, and budget a regular upgrade window.
-- Validate Linux, macOS, and Windows early. If a target platform is not viable, choose between dropping that platform temporarily or switching `studio-ui` to a more stable Rust toolkit such as iced. Do not maintain two UI shells.
+- GPUI’s API is still moving quickly. Pin an exact revision, keep toolkit-specific code behind `clippy-ui`, and budget a regular upgrade window.
+- Validate Linux, macOS, and Windows early. If a target platform is not viable, choose between dropping that platform temporarily or switching `clippy-ui` to a more stable Rust toolkit such as iced. Do not maintain two UI shells.
 - Build simple docking first: left sidebar, center tabs/splits, right sidebar, bottom panel. Floating panes and drag-to-redock come after v1.
-- Reuse code from Zed, Lapce, Helix, or other projects only when the exact files are compatible with GPL-3.0-or-later and notices are preserved. AGPL, SSPL, and proprietary code is never copied into Studio. Architecture ideas are fine to learn from; copied code is not.
+- Reuse code from Zed, Lapce, Helix, or other projects only when the exact files are compatible with GPL-3.0-or-later and notices are preserved. AGPL, SSPL, and proprietary code is never copied into Clippy. Architecture ideas are fine to learn from; copied code is not.
 
 ### 2.3 Execution model
 
@@ -162,7 +162,7 @@ This is the most important and most underestimated part of an all-Rust app.
 
 ### 3.3 Notes
 
-A vault is simply a folder of Markdown files. Opening a vault in Studio adds indexing and note UI, not a proprietary format.
+A vault is simply a folder of Markdown files. Opening a vault in Clippy adds indexing and note UI, not a proprietary format.
 
 **v1**
 
@@ -209,7 +209,7 @@ A focused tool for sketching ideas and exporting a mix. It is separate from the 
 - Basic effects: filter, EQ, delay, reverb.
 - MIDI input from hardware or virtual ports.
 - Offline WAV export using the same graph as playback, at 16- or 24-bit.
-- Project folder: `project.studio.json` (schema-versioned) plus `samples/` and `renders/`; auto-save and atomic writes.
+- Project folder: `project.clippy.json` (schema-versioned) plus `samples/` and `renders/`; auto-save and atomic writes.
 
 **Real-time rules**
 
@@ -250,9 +250,9 @@ No telemetry, analytics, or network calls in v1. Update checks are manual or exp
 
 ## 5. Open-source and GPL licensing
 
-Studio is released under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. The default copyright line is `Copyright (c) 2026 Studio contributors` until a maintainer or legal entity is chosen.
+Clippy is released under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. The copyright holder is Akw3s (`Copyright (C) 2026 Akw3s`).
 
-Copies, forks, and modified versions must keep the original copyright and license notices, identify their changes, and remain under GPL-3.0-or-later with corresponding source available. Removing attribution or presenting Studio as someone else’s original work is not permitted.
+Copies, forks, and modified versions must keep the original copyright and license notices, identify their changes, and remain under GPL-3.0-or-later with corresponding source available. Removing attribution or presenting Clippy as someone else’s original work is not permitted.
 
 ### Repository setup
 
@@ -281,7 +281,7 @@ Copies, forks, and modified versions must keep the original copyright and licens
 - Public roadmap mirrors this plan; issues are labeled by module.
 - Releases include source tarballs, installers, checksums, and third-party notices.
 - Security reports go through `SECURITY.md`, not public issues.
-- The post-1.0 plugin SDK is GPL-3.0-or-later and sandboxed; plugins may use any GPL-3.0-compatible license, and the host must not require linking proprietary native code into Studio.
+- The post-1.0 plugin SDK is GPL-3.0-or-later and sandboxed; plugins may use any GPL-3.0-compatible license, and the host must not require linking proprietary native code into Clippy.
 
 ---
 
@@ -311,7 +311,7 @@ Durations are focused engineering time, not calendar promises. All-Rust UI and a
 |---|---|---:|---|
 | **0. Spikes** | CI on target OSes; GPUI shell; IME/text editing prototype; evaluate reusable Rust editor core (license + fit); terminal render; SFTP throughput; audio callback + offline export; accessibility check; `cargo-deny` allowlist and third-party notice setup | 2–3 weeks | Each risky assumption demonstrated or explicitly abandoned with a written decision; GPL license gate and dependency policy active in CI |
 | **1. Shell + text engine** | Workspace/kernel, command bus, sessions, GPUI shell, tabs/splits, palette, quick open, editor buffer/undo/input/rendering, save/recovery, find/replace, local terminal | 5–7 weeks | Edit a 10k-line file at 60 fps; kill the app and recover dirty buffers; use the local terminal |
-| **2. Code + Notes MVP** | LSP manager, diagnostics/completion/format, project search, Git status/diff/commit, file tree; Markdown preview, wikilinks, backlinks, tags, templates, daily notes, FTS | 7–9 weeks | Use Studio for a real repo and a real 1,000-note vault for a week without data loss |
+| **2. Code + Notes MVP** | LSP manager, diagnostics/completion/format, project search, Git status/diff/commit, file tree; Markdown preview, wikilinks, backlinks, tags, templates, daily notes, FTS | 7–9 weeks | Use Clippy for a real repo and a real 1,000-note vault for a week without data loss |
 | **3. Remote** | Host manager, ssh-agent/keys/keychain, strict host keys, SSH terminal, SFTP dual-pane, transfer queue, remote editing with conflict checks | 5–6 weeks | Connect with key + agent, reject a changed host key, transfer multi-GB files with cancel/resume, edit a remote file and catch a conflict |
 | **4. Music sketchpad** | RT engine, transport, timeline, step sequencer/piano roll, synth/sampler/drums, mixer/effects, MIDI input, WAV export, project save/load | 8–12 weeks | Compose and export a 2-minute, 8-track sketch; reopen the project identically; no dropouts in a 30-minute soak |
 | **5. Beta hardening** | Performance, accessibility, crash recovery drills, OS packaging/signing, signed updates, docs, third-party notices, bug fixing | 6–8 weeks | Signed installers on target OSes; license notices bundled; no P0/P1 bugs; upgrade and recovery tested |
@@ -340,7 +340,7 @@ Durations are focused engineering time, not calendar promises. All-Rust UI and a
 
 | Risk | Mitigation |
 |---|---|
-| GPUI is young and its API changes | Pin revision, isolate in `studio-ui`, validate all target OSes in Phase 0, define fallback before building views |
+| GPUI is young and its API changes | Pin revision, isolate in `clippy-ui`, validate all target OSes in Phase 0, define fallback before building views |
 | Native Rust editor is months of work | Spike reuse options; ship a narrow but solid editor first; property-test core invariants; defer minimap/multi-cursor/live preview |
 | Accessibility gaps in a custom GPU UI | Test AccessKit/screen-reader path in Phase 0; if inadequate, budget dedicated work or reconsider toolkit |
 | Scope explosion across four modules | Phase gates: no next module until the previous exit criteria pass; modules can be disabled; “etc.” waits until after 1.0 |
@@ -359,4 +359,4 @@ Durations are focused engineering time, not calendar promises. All-Rust UI and a
 3. **Music scope:** Confirm “sketchpad with built-in instruments and WAV export” for v1; a full DAW needs a separate plan.
 4. **Strictness of “Rust-native”:** This plan assumes no embedded WebView. If a WebView is acceptable for specific rendering features, that changes the Markdown/Mermaid and UI strategy.
 5. **Team size:** Solo or small team determines whether the phases run sequentially or partly in parallel after Phase 1.
-6. **Copyright holder:** Who is named in `LICENSE` — “Studio contributors” by default, or a person/organization?
+6. **Copyright holder:** Akw3s (`Copyright (C) 2026 Akw3s`), recorded in `LICENSE`, `Cargo.toml`, and `README.md`.

@@ -1,7 +1,7 @@
-//! Markdown note parsing foundation for Studio.
+//! Markdown note parsing foundation for Clippy.
 //!
 //! Plain Markdown files remain the source of truth. This crate extracts the
-//! structure Studio needs for linking and vault navigation: wikilinks, embeds,
+//! structure Clippy needs for linking and vault navigation: wikilinks, embeds,
 //! and tags. Full CommonMark rendering and backlink indexing build on this.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -621,7 +621,7 @@ mod tests {
         let root = temp_vault("search");
         write_file(
             &root.join("Architecture.md"),
-            "Intro\nRust powers Studio\n\nAudio in rust\n",
+            "Intro\nRust powers Clippy\n\nAudio in rust\n",
         );
         write_file(&root.join("notes/Storage.md"), "Storage notes\n");
         write_file(&root.join(".hidden.md"), "rust should be ignored\n");
@@ -631,7 +631,7 @@ mod tests {
         assert_eq!(hits[0].path, "Architecture.md");
         assert_eq!(hits[0].line, 2);
         assert_eq!(hits[0].column, 1);
-        assert_eq!(hits[0].text, "Rust powers Studio");
+        assert_eq!(hits[0].text, "Rust powers Clippy");
         assert_eq!(hits[1].line, 4);
         assert_eq!(hits[1].column, 10);
 
@@ -683,7 +683,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let root = std::env::temp_dir().join(format!(
-            "studio-notes-{label}-{}-{unique}",
+            "clippy-notes-{label}-{}-{unique}",
             std::process::id()
         ));
         fs::create_dir_all(&root).unwrap();

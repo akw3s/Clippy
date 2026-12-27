@@ -1,7 +1,9 @@
-//! Multiline text editor widget backed by [`studio_editor::Buffer`].
+//! Multiline text editor widget backed by [`clippy_editor::Buffer`].
 
 use std::ops::Range;
 
+use clippy_editor::Buffer;
+use clippy_kernel::LocalFs;
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId, ElementInputHandler,
     Entity, EntityInputHandler, FocusHandle, Focusable, GlobalElementId, InspectorElementId,
@@ -9,8 +11,6 @@ use gpui::{
     Pixels, Point, Render, ShapedLine, SharedString, Style, TextRun, UTF16Selection, Window,
     actions, div, fill, point, prelude::*, px, relative, rgb, rgba, size,
 };
-use studio_editor::Buffer;
-use studio_kernel::LocalFs;
 use unicode_segmentation::UnicodeSegmentation;
 
 actions!(
@@ -557,7 +557,7 @@ impl EntityInputHandler for EditorView {
 impl Render for EditorView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
-            .key_context("StudioEditor")
+            .key_context("ClippyEditor")
             .track_focus(&self.focus_handle(cx))
             .cursor(CursorStyle::IBeam)
             .on_action(cx.listener(Self::backspace))
@@ -807,7 +807,7 @@ pub fn bind_keys(cx: &mut App) {
     for (keys, action) in bindings {
         match KeyBinding::load(keys, action, None, false, None, cx) {
             Ok(binding) => key_bindings.push(binding),
-            Err(error) => eprintln!("studio: ignored keybinding `{keys}`: {error}"),
+            Err(error) => eprintln!("clippy: ignored keybinding `{keys}`: {error}"),
         }
     }
     cx.bind_keys(key_bindings);

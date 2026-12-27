@@ -1,6 +1,6 @@
-# Contributing to Studio
+# Contributing to Clippy
 
-Thanks for helping build Studio. The project is Rust-native and licensed under
+Thanks for helping build Clippy. The project is Rust-native and licensed under
 GPL-3.0-or-later.
 
 ## Development checks
@@ -13,7 +13,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-The GPUI shell (`studio-ui`) downloads and compiles a large dependency tree. CI
+The GPUI shell (`clippy-ui`) downloads and compiles a large dependency tree. CI
 validates the workspace on Linux, macOS, and Windows.
 
 ## License and sign-off
@@ -35,16 +35,16 @@ component lands).
 
 ## Where things live
 
-- `crates/studio-editor` — text buffer, edits, undo/redo
-- `crates/studio-notes` — Markdown links, tags, vault index, full-text search
-- `crates/studio-remote` — SSH config and remote-host foundations
-- `crates/studio-kernel` — commands, workspaces, local filesystem
-- `crates/studio-audio` — versioned music projects, offline synth/mixer, WAV export
-- `crates/studio-ui` — GPUI workbench shell and text editor widget
-- `crates/studio-app` — CLI entry point that exercises headless modules
+- `crates/clippy-editor` — text buffer, edits, undo/redo
+- `crates/clippy-notes` — Markdown links, tags, vault index, full-text search
+- `crates/clippy-remote` — SSH config and remote-host foundations
+- `crates/clippy-kernel` — commands, workspaces, local filesystem
+- `crates/clippy-audio` — versioned music projects, offline synth/mixer, WAV export
+- `crates/clippy-ui` — GPUI workbench shell and text editor widget
+- `crates/clippy-app` — CLI entry point that exercises headless modules
 - `plan.md` — architecture and delivery plan
 
-Keep domain logic out of `studio-ui` where possible so it can be tested without
+Keep domain logic out of `clippy-ui` where possible so it can be tested without
 a display server.
 
 ## Attribution

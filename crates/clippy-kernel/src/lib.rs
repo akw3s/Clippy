@@ -1,4 +1,4 @@
-//! Kernel foundation for Studio.
+//! Kernel foundation for Clippy.
 //!
 //! Phase 1 starts with the smallest shared primitives: a command registry
 //! (the backing store for the command palette and keybindings), a validated
@@ -154,7 +154,7 @@ mod tests {
 
     #[test]
     fn rejects_missing_workspace_path() {
-        let missing = std::env::temp_dir().join("studio-definitely-missing-path");
+        let missing = std::env::temp_dir().join("clippy-definitely-missing-path");
         let _ = std::fs::remove_dir_all(&missing);
 
         assert_eq!(

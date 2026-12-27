@@ -1,4 +1,4 @@
-//! Headless audio engine foundation for Studio's music sketchpad.
+//! Headless audio engine foundation for Clippy's music sketchpad.
 //!
 //! This crate starts with a deterministic, allocation-light offline renderer:
 //! a versioned project model, a subtractive synth voice per note, a stereo
@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 pub const SCHEMA_VERSION: u32 = 1;
 pub const DEFAULT_SAMPLE_RATE: u32 = 48_000;
 pub const DEFAULT_TEMPO_BPM: f64 = 120.0;
-pub const PROJECT_FILE_NAME: &str = "project.studio.json";
+pub const PROJECT_FILE_NAME: &str = "project.clippy.json";
 
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -126,7 +126,7 @@ impl Project {
         };
 
         Self {
-            name: "Studio demo".to_owned(),
+            name: "Clippy demo".to_owned(),
             master_gain: 0.75,
             tracks: vec![lead, bass],
             ..Self::default()
@@ -476,7 +476,7 @@ pub fn export_wav(
     Ok(render)
 }
 
-/// Writes `project.studio.json` atomically inside `folder`.
+/// Writes `project.clippy.json` atomically inside `folder`.
 pub fn save_project(folder: impl AsRef<Path>, project: &Project) -> Result<PathBuf, AudioError> {
     let folder = folder.as_ref();
     fs::create_dir_all(folder).map_err(|source| AudioError::Io {
@@ -489,7 +489,7 @@ pub fn save_project(folder: impl AsRef<Path>, project: &Project) -> Result<PathB
     Ok(path)
 }
 
-/// Loads and validates `project.studio.json` from `folder`.
+/// Loads and validates `project.clippy.json` from `folder`.
 pub fn load_project(folder: impl AsRef<Path>) -> Result<Project, AudioError> {
     let path = folder.as_ref().join(PROJECT_FILE_NAME);
     let json = fs::read_to_string(&path).map_err(|source| AudioError::Io {
@@ -542,7 +542,7 @@ fn beat_to_frames(beats: f64, seconds_per_beat: f64, sample_rate: f64) -> usize 
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), AudioError> {
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     let unique = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let temp_path = parent.join(format!(".studio-audio-tmp-{}-{unique}", std::process::id()));
+    let temp_path = parent.join(format!(".clippy-audio-tmp-{}-{unique}", std::process::id()));
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -720,7 +720,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let root = std::env::temp_dir().join(format!(
-            "studio-audio-{label}-{}-{unique}",
+            "clippy-audio-{label}-{}-{unique}",
             std::process::id()
         ));
         fs::create_dir_all(&root).unwrap();

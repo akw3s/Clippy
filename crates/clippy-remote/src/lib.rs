@@ -1,6 +1,6 @@
-//! SSH configuration parsing for Studio's Remote module.
+//! SSH configuration parsing for Clippy's Remote module.
 //!
-//! This module reads the subset of `~/.ssh/config` Studio needs to connect to
+//! This module reads the subset of `~/.ssh/config` Clippy needs to connect to
 //! hosts: `Host` blocks, `HostName`, `User`, `Port`, `IdentityFile`, and
 //! `ProxyJump`. Network transport and SFTP build on top of these resolved
 //! settings. No OpenSSH process or network access is used here.

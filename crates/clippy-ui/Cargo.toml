@@ -1,0 +1,19 @@
+[package]
+name = "clippy-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+gpui = "0.3.0"
+gpui_platform = { version = "0.3.0", features = ["wayland", "x11"] }
+clippy-audio.workspace = true
+clippy-editor.workspace = true
+clippy-kernel.workspace = true
+clippy-notes.workspace = true
+clippy-remote.workspace = true
+unicode-segmentation = "1"
+
+[lints]
+workspace = true

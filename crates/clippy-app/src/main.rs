@@ -1,4 +1,4 @@
-//! Studio binary entry point.
+//! Clippy binary entry point.
 //!
 //! This is a headless CLI until the GPUI shell lands in Phase 1. It exercises
 //! the kernel, editor, and notes foundations from end to end.
@@ -6,17 +6,17 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use studio_audio::{BitDepth, Project, export_wav, load_project};
-use studio_editor::Buffer;
-use studio_kernel::{Command, CommandRegistry, Workspace};
-use studio_notes::{index_vault, search_vault};
-use studio_remote::SshConfig;
+use clippy_audio::{BitDepth, Project, export_wav, load_project};
+use clippy_editor::Buffer;
+use clippy_kernel::{Command, CommandRegistry, Workspace};
+use clippy_notes::{index_vault, search_vault};
+use clippy_remote::SshConfig;
 
 fn main() -> ExitCode {
     match run() {
         Ok(code) => code,
         Err(error) => {
-            eprintln!("studio: {error}");
+            eprintln!("clippy: {error}");
             ExitCode::FAILURE
         }
     }
@@ -47,7 +47,7 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
             print_help();
             Ok(ExitCode::SUCCESS)
         }
-        Some(other) => Err(format!("unknown command `{other}` (try `studio --help`)").into()),
+        Some(other) => Err(format!("unknown command `{other}` (try `clippy --help`)").into()),
         None => {
             run_demo()?;
             Ok(ExitCode::SUCCESS)
@@ -59,13 +59,13 @@ fn run_demo() -> Result<(), Box<dyn std::error::Error>> {
     let workspace = Workspace::open(".")?;
 
     let mut commands = CommandRegistry::default();
-    commands.register(Command::new("studio.about", "About Studio"))?;
+    commands.register(Command::new("clippy.about", "About Clippy"))?;
     commands.register(Command::new("editor.save", "Save File"))?;
 
-    let mut buffer = Buffer::new("Studio\n");
+    let mut buffer = Buffer::new("Clippy\n");
     buffer.insert(buffer.len(), "Rust-native workbench\n")?;
 
-    println!("Studio {}", env!("CARGO_PKG_VERSION"));
+    println!("Clippy {}", env!("CARGO_PKG_VERSION"));
     println!("Workspace: {}", workspace.root().display());
     println!("Commands: {}", commands.len());
     print!("{}", buffer.text());
@@ -75,7 +75,7 @@ fn run_demo() -> Result<(), Box<dyn std::error::Error>> {
 fn run_notes(args: &mut impl Iterator<Item = String>) -> Result<(), Box<dyn std::error::Error>> {
     let vault_dir = args
         .next()
-        .ok_or("usage: studio notes <vault-dir> [note]")?;
+        .ok_or("usage: clippy notes <vault-dir> [note]")?;
     let index = index_vault(Path::new(&vault_dir))?;
 
     println!("Vault: {vault_dir}");
@@ -102,10 +102,10 @@ fn run_notes(args: &mut impl Iterator<Item = String>) -> Result<(), Box<dyn std:
 fn run_search(args: &mut impl Iterator<Item = String>) -> Result<(), Box<dyn std::error::Error>> {
     let vault_dir = args
         .next()
-        .ok_or("usage: studio search <vault-dir> <query>")?;
+        .ok_or("usage: clippy search <vault-dir> <query>")?;
     let query = args
         .next()
-        .ok_or("usage: studio search <vault-dir> <query>")?;
+        .ok_or("usage: clippy search <vault-dir> <query>")?;
 
     let hits = search_vault(Path::new(&vault_dir), &query, 200)?;
     for hit in &hits {
@@ -118,10 +118,10 @@ fn run_search(args: &mut impl Iterator<Item = String>) -> Result<(), Box<dyn std
 fn run_render(args: &mut impl Iterator<Item = String>) -> Result<(), Box<dyn std::error::Error>> {
     let input = args
         .next()
-        .ok_or("usage: studio render <project-folder-or-json> <out.wav> [16|24]")?;
+        .ok_or("usage: clippy render <project-folder-or-json> <out.wav> [16|24]")?;
     let output = args
         .next()
-        .ok_or("usage: studio render <project-folder-or-json> <out.wav> [16|24]")?;
+        .ok_or("usage: clippy render <project-folder-or-json> <out.wav> [16|24]")?;
     let depth = parse_bit_depth(args.next().as_deref())?;
 
     let input_path = Path::new(&input);
@@ -145,13 +145,13 @@ fn run_render(args: &mut impl Iterator<Item = String>) -> Result<(), Box<dyn std
 fn run_music(args: &mut impl Iterator<Item = String>) -> Result<(), Box<dyn std::error::Error>> {
     let subcommand = args
         .next()
-        .ok_or("usage: studio music demo <out.wav> [16|24]")?;
+        .ok_or("usage: clippy music demo <out.wav> [16|24]")?;
     if subcommand != "demo" {
         return Err(format!("unknown music subcommand `{subcommand}` (try `music demo`)").into());
     }
     let output = args
         .next()
-        .ok_or("usage: studio music demo <out.wav> [16|24]")?;
+        .ok_or("usage: clippy music demo <out.wav> [16|24]")?;
     let depth = parse_bit_depth(args.next().as_deref())?;
     let project = Project::demo();
     let render = export_wav(&project, &output, depth)?;
@@ -176,10 +176,10 @@ fn run_host(
 ) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let config_path = args
         .next()
-        .ok_or("usage: studio host <ssh-config-file> <alias>")?;
+        .ok_or("usage: clippy host <ssh-config-file> <alias>")?;
     let alias = args
         .next()
-        .ok_or("usage: studio host <ssh-config-file> <alias>")?;
+        .ok_or("usage: clippy host <ssh-config-file> <alias>")?;
 
     let text = std::fs::read_to_string(&config_path)?;
     let config = SshConfig::parse(&text);
@@ -201,12 +201,12 @@ fn run_host(
 fn print_help() {
     println!(
         "Usage:\n  \
-         studio                                    Show a quick smoke test\n  \
-         studio notes <vault-dir> [note]           Index a Markdown vault and optionally show backlinks\n  \
-         studio search <vault-dir> <query>         Case-insensitive full-text search in a vault\n  \
-         studio host <ssh-config-file> <alias>     Resolve an OpenSSH host alias\n  \
-         studio render <project-or-json> <out.wav> Render a project to WAV (optional 16|24)\n  \
-         studio music demo <out.wav> [16|24]       Render the built-in demo sketch\n  \
-         studio --help                             Show this help"
+         clippy                                    Show a quick smoke test\n  \
+         clippy notes <vault-dir> [note]           Index a Markdown vault and optionally show backlinks\n  \
+         clippy search <vault-dir> <query>         Case-insensitive full-text search in a vault\n  \
+         clippy host <ssh-config-file> <alias>     Resolve an OpenSSH host alias\n  \
+         clippy render <project-or-json> <out.wav> Render a project to WAV (optional 16|24)\n  \
+         clippy music demo <out.wav> [16|24]       Render the built-in demo sketch\n  \
+         clippy --help                             Show this help"
     );
 }

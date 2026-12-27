@@ -247,7 +247,7 @@ fn atomic_write(
 
     for _ in 0..16 {
         let sequence = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let candidate = parent.join(format!(".studio-tmp-{}-{sequence}", std::process::id()));
+        let candidate = parent.join(format!(".clippy-tmp-{}-{sequence}", std::process::id()));
         match OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -474,7 +474,7 @@ mod tests {
                 .unwrap()
                 .file_name()
                 .to_string_lossy()
-                .starts_with(".studio-tmp-")
+                .starts_with(".clippy-tmp-")
         }));
 
         fs::remove_dir_all(&root).unwrap();
@@ -509,7 +509,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let root = std::env::temp_dir().join(format!(
-            "studio-kernel-{label}-{}-{unique}",
+            "clippy-kernel-{label}-{}-{unique}",
             std::process::id()
         ));
         fs::create_dir_all(&root).unwrap();

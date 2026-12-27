@@ -1,0 +1,20 @@
+[package]
+name = "clippy-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "clippy"
+path = "src/main.rs"
+
+[dependencies]
+clippy-audio.workspace = true
+clippy-editor.workspace = true
+clippy-kernel.workspace = true
+clippy-notes.workspace = true
+clippy-remote.workspace = true
+
+[lints]
+workspace = true
