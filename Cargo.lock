@@ -4288,10 +4288,19 @@ dependencies = [
 name = "studio-app"
 version = "0.1.0"
 dependencies = [
+ "studio-audio",
  "studio-editor",
  "studio-kernel",
  "studio-notes",
  "studio-remote",
+]
+
+[[package]]
+name = "studio-audio"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -4316,9 +4325,12 @@ version = "0.1.0"
 dependencies = [
  "gpui",
  "gpui_platform",
+ "studio-audio",
+ "studio-editor",
  "studio-kernel",
  "studio-notes",
  "studio-remote",
+ "unicode-segmentation",
 ]
 
 [[package]]

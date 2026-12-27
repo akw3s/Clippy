@@ -36,11 +36,12 @@ component lands).
 ## Where things live
 
 - `crates/studio-editor` — text buffer, edits, undo/redo
-- `crates/studio-notes` — Markdown links, tags, vault index
+- `crates/studio-notes` — Markdown links, tags, vault index, full-text search
 - `crates/studio-remote` — SSH config and remote-host foundations
 - `crates/studio-kernel` — commands, workspaces, local filesystem
-- `crates/studio-ui` — GPUI workbench shell
-- `crates/studio-app` — CLI entry point until it launches the UI
+- `crates/studio-audio` — versioned music projects, offline synth/mixer, WAV export
+- `crates/studio-ui` — GPUI workbench shell and text editor widget
+- `crates/studio-app` — CLI entry point that exercises headless modules
 - `plan.md` — architecture and delivery plan
 
 Keep domain logic out of `studio-ui` where possible so it can be tested without

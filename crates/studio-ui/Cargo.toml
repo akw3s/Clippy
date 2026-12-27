@@ -8,9 +8,12 @@ authors.workspace = true
 [dependencies]
 gpui = "0.3.0"
 gpui_platform = "0.3.0"
+studio-audio.workspace = true
+studio-editor.workspace = true
 studio-kernel.workspace = true
 studio-notes.workspace = true
 studio-remote.workspace = true
+unicode-segmentation = "1"
 
 [lints]
 workspace = true

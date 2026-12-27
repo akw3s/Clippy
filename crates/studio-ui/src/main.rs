@@ -1,17 +1,22 @@
 //! GPUI workbench shell for Studio.
 //!
-//! The shell is read-only in this milestone: it loads the current workspace,
-//! lists Markdown notes with backlinks, previews workspace files, and shows
-//! concrete hosts from `~/.ssh/config`. Editing arrives with the editor view.
+//! The shell loads the current workspace, edits workspace files in a multiline
+//! GPUI text editor backed by `studio-editor`, lists Markdown notes with
+//! backlinks, and shows concrete hosts from `~/.ssh/config`.
 
+mod editor;
+
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use editor::{EditorView, Save, bind_keys};
 use gpui::{
-    App, Bounds, Context, SharedString, Window, WindowBounds, WindowOptions, div, prelude::*, px,
-    rgb, size,
+    App, Bounds, Context, Entity, SharedString, Window, WindowBounds, WindowOptions, div,
+    prelude::*, px, rgb, size,
 };
 use gpui_platform::application;
+use studio_audio::{BitDepth, Project, render_project};
 use studio_kernel::LocalFs;
 use studio_notes::{VaultIndex, index_vault};
 use studio_remote::{ResolvedHost, SshConfig};
@@ -76,14 +81,18 @@ struct Workbench {
     files: Vec<String>,
     selected_file: Option<String>,
     file_preview: Option<String>,
+    editors: HashMap<String, Entity<EditorView>>,
+    active_editor: Option<Entity<EditorView>>,
 
     hosts: Vec<ResolvedHost>,
     selected_host: Option<usize>,
     remote_error: Option<String>,
+
+    music_status: Option<String>,
 }
 
 impl Workbench {
-    fn new(root: PathBuf) -> Self {
+    fn new(root: PathBuf, cx: &mut Context<Self>) -> Self {
         let workspace_name = root
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
@@ -118,16 +127,19 @@ impl Workbench {
             files,
             selected_file: None,
             file_preview: None,
+            editors: HashMap::new(),
+            active_editor: None,
             hosts,
             selected_host,
             remote_error,
+            music_status: None,
         };
 
         if let Some(first) = workbench.note_keys.first().cloned() {
             workbench.open_note(&first);
         }
         if let Some(first) = workbench.files.first().cloned() {
-            workbench.open_file(&first);
+            workbench.open_file(&first, cx);
         }
 
         workbench
@@ -167,33 +179,74 @@ impl Workbench {
         self.note_content = Some(format!("Could not read `{key}`."));
     }
 
-    fn open_file(&mut self, path: &str) {
+    fn open_file(&mut self, path: &str, cx: &mut Context<Self>) {
         self.selected_file = Some(path.to_owned());
 
-        let Some(fs) = &self.fs else {
+        if let Some(editor) = self.editors.get(path) {
+            self.active_editor = Some(editor.clone());
+            self.file_preview = None;
+            return;
+        }
+
+        self.active_editor = None;
+        let Some(fs) = self.fs.clone() else {
             self.file_preview = Some("Workspace filesystem is unavailable.".to_owned());
             return;
         };
 
-        self.file_preview = Some(match fs.read(path) {
+        match fs.read(path) {
             Ok(bytes) => match String::from_utf8(bytes) {
-                Ok(text) => preview_text(&text),
-                Err(error) => format!(
-                    "Binary or non-UTF-8 file ({} bytes).",
-                    error.as_bytes().len()
-                ),
+                Ok(text) => {
+                    let editor_path = path.to_owned();
+                    let editor = cx.new(|cx| EditorView::new(cx, editor_path, text, Some(fs)));
+                    self.editors.insert(path.to_owned(), editor.clone());
+                    self.active_editor = Some(editor);
+                    self.file_preview = None;
+                }
+                Err(error) => {
+                    self.file_preview = Some(format!(
+                        "Binary or non-UTF-8 file ({} bytes).",
+                        error.as_bytes().len()
+                    ));
+                }
             },
-            Err(error) => format!("Could not read `{path}`: {error}"),
-        });
+            Err(error) => {
+                self.file_preview = Some(format!("Could not read `{path}`: {error}"));
+            }
+        }
+    }
+
+    fn save_current(&mut self, _: &Save, _window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(editor) = self.active_editor.clone() {
+            editor.update(cx, |editor, cx| editor.save(cx));
+            cx.notify();
+        }
     }
 
     fn render_code(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let selected = self.selected_file.clone();
-        let preview = self.file_preview.clone().unwrap_or_default();
-        let subtitle = self
+        let active_editor = self.active_editor.clone();
+        let dirty = active_editor
+            .as_ref()
+            .is_some_and(|editor| editor.read(cx).is_dirty());
+        let editor_status = active_editor
+            .as_ref()
+            .and_then(|editor| editor.read(cx).status().map(str::to_owned));
+        let fallback_preview = self.file_preview.clone().unwrap_or_else(|| {
+            if self.selected_file.is_some() {
+                "Loading preview…".to_owned()
+            } else {
+                "Select a file from the workspace to edit it.".to_owned()
+            }
+        });
+        let title = self
             .selected_file
             .clone()
+            .map(|path| if dirty { format!("{path} ●") } else { path })
             .unwrap_or_else(|| "No file selected".to_owned());
+        let subtitle = editor_status.unwrap_or_else(|| {
+            "Editable buffer · Ctrl/Cmd+S saves atomically · hidden files, symlinks, target, and node_modules are skipped".to_owned()
+        });
 
         div()
             .flex()
@@ -243,6 +296,15 @@ impl Workbench {
                             .children(self.files.iter().enumerate().map(|(index, path)| {
                                 let is_selected = selected.as_deref() == Some(path.as_str());
                                 let path_for_click = path.clone();
+                                let dirty = self
+                                    .editors
+                                    .get(path)
+                                    .is_some_and(|editor| editor.read(cx).is_dirty());
+                                let label = if dirty {
+                                    format!("{path} ●")
+                                } else {
+                                    path.clone()
+                                };
                                 div()
                                     .id(("file", index))
                                     .flex()
@@ -260,11 +322,15 @@ impl Workbench {
                                         el.text_color(rgb(TEXT))
                                             .hover(|style| style.bg(rgb(HOVER_BG)))
                                     })
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.open_file(&path_for_click);
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.open_file(&path_for_click, cx);
+                                        if let Some(editor) = &this.active_editor {
+                                            let handle = editor.read(cx).editor_focus_handle();
+                                            window.focus(&handle, cx);
+                                        }
                                         cx.notify();
                                     }))
-                                    .child(path.clone())
+                                    .child(label)
                             })),
                     ),
             )
@@ -289,17 +355,26 @@ impl Workbench {
                                 div()
                                     .text_sm()
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
-                                    .child(subtitle),
+                                    .child(title),
                             )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(rgb(MUTED))
-                                    .child("Read-only preview · hidden files, symlinks, target, and node_modules are skipped"),
-                            ),
+                            .child(div().text_xs().text_color(rgb(MUTED)).child(subtitle)),
                     )
-                    .child(
-                        div()
+                    .child(match active_editor {
+                        Some(editor) => div()
+                            .id("editor-scroll")
+                            .flex()
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .bg(rgb(CODE_BG))
+                            .p_4()
+                            .font_family("monospace")
+                            .text_size(px(13.0))
+                            .line_height(px(20.0))
+                            .text_color(rgb(TEXT))
+                            .child(editor)
+                            .into_any_element(),
+                        None => div()
                             .id("code-preview")
                             .flex_1()
                             .min_h_0()
@@ -309,8 +384,9 @@ impl Workbench {
                             .text_sm()
                             .font_family("monospace")
                             .text_color(rgb(TEXT))
-                            .child(preview),
-                    ),
+                            .child(fallback_preview)
+                            .into_any_element(),
+                    }),
             )
     }
 
@@ -661,7 +737,41 @@ impl Workbench {
             )
     }
 
-    fn render_music(&self) -> impl IntoElement {
+    fn export_demo(&mut self, cx: &mut Context<Self>) {
+        let fs = self.fs.clone();
+        let result = (|| -> Result<String, String> {
+            let project = Project::demo();
+            let render = render_project(&project).map_err(|error| error.to_string())?;
+            let bytes = render
+                .to_wav_bytes(BitDepth::Bits16)
+                .map_err(|error| error.to_string())?;
+            let fs = fs.ok_or_else(|| "Workspace filesystem is unavailable".to_owned())?;
+            fs.write("studio-demo.wav", &bytes)
+                .map_err(|error| error.to_string())?;
+            Ok(format!(
+                "Exported studio-demo.wav · {:.2}s · {} frames · {} Hz",
+                render.duration_seconds(),
+                render.frames(),
+                render.sample_rate
+            ))
+        })();
+
+        match result {
+            Ok(message) => {
+                if !self.files.iter().any(|file| file == "studio-demo.wav") {
+                    self.files.push("studio-demo.wav".to_owned());
+                    self.files.sort();
+                }
+                self.music_status = Some(message);
+            }
+            Err(error) => {
+                self.music_status = Some(format!("Export failed: {error}"));
+            }
+        }
+        cx.notify();
+    }
+
+    fn render_music(&self, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .flex()
             .flex_col()
@@ -680,12 +790,13 @@ impl Workbench {
                 div()
                     .text_sm()
                     .text_color(rgb(ACCENT))
-                    .child("Sequencer · instruments · effects · offline WAV export"),
+                    .child("Deterministic synth engine · stereo mixer · 16/24-bit WAV export"),
             )
             .child(
                 div()
                     .flex()
                     .flex_col()
+                    .items_start()
                     .gap_3()
                     .p_5()
                     .rounded_lg()
@@ -695,13 +806,32 @@ impl Workbench {
                     .child(
                         div()
                             .text_sm()
-                            .child("The audio engine is planned after the workbench milestones."),
+                            .child("Rust-native audio engine foundation is ready. The built-in demo sketch has a lead synth and bass track with per-track gain, pan, mute, and solo."),
                     )
+                    .child(
+                        div()
+                            .id("music-export-demo")
+                            .px_3()
+                            .py_2()
+                            .rounded_md()
+                            .bg(rgb(ACCENT_BG))
+                            .text_color(rgb(ACCENT))
+                            .text_sm()
+                            .cursor_pointer()
+                            .hover(|style| style.bg(rgb(HOVER_BG)))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.export_demo(cx);
+                            }))
+                            .child("Export demo WAV to workspace"),
+                    )
+                    .when_some(self.music_status.clone(), |el, status| {
+                        el.child(div().text_xs().text_color(rgb(MUTED)).child(status))
+                    })
                     .child(
                         div()
                             .text_xs()
                             .text_color(rgb(MUTED))
-                            .child("Planned foundation: studio-audio (transport, sequencer, synth/sampler, mixer, WAV export)"),
+                            .child("Planned next: real-time device output, timeline/sequencer UI, sampler and drum instruments, MIDI input, effects."),
                     ),
             )
     }
@@ -714,10 +844,12 @@ impl Render for Workbench {
             Module::Code => self.render_code(cx).into_any_element(),
             Module::Notes => self.render_notes(cx).into_any_element(),
             Module::Remote => self.render_remote(cx).into_any_element(),
-            Module::Music => self.render_music().into_any_element(),
+            Module::Music => self.render_music(cx).into_any_element(),
         };
 
         div()
+            .key_context("Workbench")
+            .on_action(cx.listener(Self::save_current))
             .flex()
             .flex_col()
             .bg(rgb(BG))
@@ -918,17 +1050,16 @@ fn main() {
         .nth(1)
         .map(PathBuf::from)
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-    let workbench = Workbench::new(root);
 
     application().run(move |cx: &mut App| {
-        let workbench = workbench;
+        bind_keys(cx);
         let bounds = Bounds::centered(None, size(px(1180.0), px(760.0)), cx);
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..Default::default()
             },
-            move |_, cx| cx.new(|_| workbench),
+            move |_, cx| cx.new(|cx| Workbench::new(root, cx)),
         )
         .detach_and_log_err(cx);
         cx.activate(true);

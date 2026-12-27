@@ -122,6 +122,32 @@ impl std::error::Error for VaultError {
     }
 }
 
+/// A line-level full-text search match inside a vault note.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SearchHit {
+    /// Vault-relative path, including the `.md` extension.
+    pub path: String,
+    /// One-based line number.
+    pub line: usize,
+    /// One-based character column of the first match on the line.
+    pub column: usize,
+    /// Trimmed line text, truncated to a readable length.
+    pub text: String,
+}
+
+impl VaultIndex {
+    /// Returns every tag mapped to the sorted note keys that contain it.
+    pub fn tags(&self) -> BTreeMap<String, Vec<String>> {
+        let mut tags: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for (path, metadata) in &self.notes {
+            for tag in &metadata.tags {
+                tags.entry(tag.clone()).or_default().push(path.clone());
+            }
+        }
+        tags
+    }
+}
+
 /// Indexes every Markdown file under `root`.
 ///
 /// Hidden files and directories (names starting with `.`) are skipped, as are
@@ -129,16 +155,82 @@ impl std::error::Error for VaultError {
 /// are never indexed. Extensions are matched case-insensitively for `.md`.
 pub fn index_vault(root: impl AsRef<Path>) -> Result<VaultIndex, VaultError> {
     let root = root.as_ref();
+    let files = collect_vault_files(root)?;
+    let mut index = VaultIndex::default();
+    for (key, path) in files {
+        let source = fs::read_to_string(&path).map_err(|source| VaultError::Io { path, source })?;
+        index.upsert(&key, &source);
+    }
+    Ok(index)
+}
+
+/// Searches Markdown notes under `root` for a case-insensitive substring.
+///
+/// Matching is line-based and returns at most `limit` hits in deterministic
+/// path, line, and column order.
+pub fn search_vault(
+    root: impl AsRef<Path>,
+    query: &str,
+    limit: usize,
+) -> Result<Vec<SearchHit>, VaultError> {
+    let root = root.as_ref();
+    let files = collect_vault_files(root)?;
+    let needle = query.to_lowercase();
+    if needle.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut hits = Vec::new();
+    for (key, path) in files {
+        if hits.len() >= limit {
+            break;
+        }
+        let source = fs::read_to_string(&path).map_err(|source| VaultError::Io { path, source })?;
+        for (index, line) in source.lines().enumerate() {
+            if hits.len() >= limit {
+                break;
+            }
+            let lowered = line.to_lowercase();
+            if let Some(byte_index) = lowered.find(&needle) {
+                let column = lowered[..byte_index].chars().count() + 1;
+                hits.push(SearchHit {
+                    path: key.clone(),
+                    line: index + 1,
+                    column,
+                    text: truncate_line(line.trim()),
+                });
+            }
+        }
+    }
+    Ok(hits)
+}
+
+fn truncate_line(line: &str) -> String {
+    const MAX_CHARS: usize = 160;
+    if line.chars().count() <= MAX_CHARS {
+        return line.to_owned();
+    }
+    let mut truncated: String = line.chars().take(MAX_CHARS).collect();
+    truncated.push('…');
+    truncated
+}
+
+fn collect_vault_files(root: &Path) -> Result<Vec<(String, PathBuf)>, VaultError> {
     if !root.is_dir() {
         return Err(VaultError::NotADirectory(root.to_path_buf()));
     }
 
-    let mut index = VaultIndex::default();
-    walk_vault(root, root, &mut index)?;
-    Ok(index)
+    let mut files = Vec::new();
+    walk_vault(root, root, &mut files)?;
+    files.sort_by(|left, right| left.0.cmp(&right.0));
+    Ok(files)
 }
 
-fn walk_vault(root: &Path, dir: &Path, index: &mut VaultIndex) -> Result<(), VaultError> {
+fn walk_vault(
+    root: &Path,
+    dir: &Path,
+    files: &mut Vec<(String, PathBuf)>,
+) -> Result<(), VaultError> {
     let entries = fs::read_dir(dir).map_err(|source| VaultError::Io {
         path: dir.to_path_buf(),
         source,
@@ -168,22 +260,18 @@ fn walk_vault(root: &Path, dir: &Path, index: &mut VaultIndex) -> Result<(), Vau
 
         let path = entry.path();
         if file_type.is_dir() {
-            walk_vault(root, &path, index)?;
+            walk_vault(root, &path, files)?;
             continue;
         }
         if !file_type.is_file() || !is_markdown(&path) {
             continue;
         }
 
-        let source = fs::read_to_string(&path).map_err(|source| VaultError::Io {
-            path: path.clone(),
-            source,
-        })?;
         let Ok(relative) = path.strip_prefix(root) else {
             continue;
         };
         let key = relative.to_string_lossy().replace('\\', "/");
-        index.upsert(&key, &source);
+        files.push((key, path));
     }
 
     Ok(())
@@ -512,6 +600,44 @@ mod tests {
                 .iter()
                 .all(|(path, _)| !path.contains("Hidden") && !path.starts_with('.'))
         );
+
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn maps_tags_to_sorted_notes() {
+        let mut vault = VaultIndex::default();
+        vault.upsert("B.md", "#rust #design");
+        vault.upsert("A.md", "#design #audio");
+
+        let tags = vault.tags();
+        assert_eq!(tags["design"], ["A", "B"]);
+        assert_eq!(tags["rust"], ["B"]);
+        assert_eq!(tags["audio"], ["A"]);
+    }
+
+    #[test]
+    fn searches_vault_case_insensitively_with_line_and_column() {
+        let root = temp_vault("search");
+        write_file(
+            &root.join("Architecture.md"),
+            "Intro\nRust powers Studio\n\nAudio in rust\n",
+        );
+        write_file(&root.join("notes/Storage.md"), "Storage notes\n");
+        write_file(&root.join(".hidden.md"), "rust should be ignored\n");
+
+        let hits = search_vault(&root, "RUST", 10).unwrap();
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].path, "Architecture.md");
+        assert_eq!(hits[0].line, 2);
+        assert_eq!(hits[0].column, 1);
+        assert_eq!(hits[0].text, "Rust powers Studio");
+        assert_eq!(hits[1].line, 4);
+        assert_eq!(hits[1].column, 10);
+
+        let limited = search_vault(&root, "rust", 1).unwrap();
+        assert_eq!(limited.len(), 1);
+        assert!(search_vault(&root, "", 10).unwrap().is_empty());
 
         fs::remove_dir_all(&root).unwrap();
     }
