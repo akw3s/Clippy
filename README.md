@@ -27,6 +27,7 @@ first headless building blocks:
 
 - `studio-editor` — UTF-8 text buffer with boundary-safe edits and undo/redo
 - `studio-notes` — Markdown wikilink, embed, and tag extraction; local vault indexing and backlinks
+- `studio-remote` — OpenSSH client config parser and host resolution
 - `studio-kernel` — command registry and workspace root
 - `studio-app` — CLI entry point that exercises the foundation
 

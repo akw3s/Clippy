@@ -5,6 +5,7 @@ members = [
     "crates/studio-editor",
     "crates/studio-kernel",
     "crates/studio-notes",
+    "crates/studio-remote",
 ]
 
 [workspace.package]
